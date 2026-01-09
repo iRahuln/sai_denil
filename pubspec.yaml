@@ -1,0 +1,31 @@
+name: sai_bill
+description: Starter billing app
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=2.18.0 <3.0.0'
+
+dependencies:
+  win32: ^5.0.0
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.2
+  provider: ^6.0.5
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  pdf: ^3.10.1
+  printing: ^5.12.0
+  share_plus: ^11.0.0
+  path_provider: ^2.0.14
+  intl: ^0.20.2
+  flutter_lints: ^6.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  assets:
+    - bills/SAI_GST.jpg
+    - bills/yashi_decors.jpg
