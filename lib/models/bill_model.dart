@@ -1,61 +1,134 @@
+/// Represents a line item in an invoice
+class LineItem {
+  final String description;
+  final String hsnSacCode;
+  final double quantity;
+  final double rate;
+  final double amount;
+
+  LineItem({
+    required this.description,
+    this.hsnSacCode = '',
+    required this.quantity,
+    required this.rate,
+    required this.amount,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'description': description,
+        'hsnSacCode': hsnSacCode,
+        'quantity': quantity,
+        'rate': rate,
+        'amount': amount,
+      };
+
+  factory LineItem.fromMap(Map map) => LineItem(
+        description: map['description'] ?? '',
+        hsnSacCode: map['hsnSacCode'] ?? '',
+        quantity: (map['quantity'] as num?)?.toDouble() ?? 0.0,
+        rate: (map['rate'] as num?)?.toDouble() ?? 0.0,
+        amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
+      );
+}
+
+/// Invoice model (No GST calculations)
 class BillModel {
   final String id;
-  final String stallNumber;
-  final String itemType;
-  final double price;
-  final String template; // one of 4 templates
+  final String template; // 'SAI_LIGHTING' or 'YASHI_DECORS'
   final DateTime createdAt;
 
-  // New fields for Bill 1
-  final int quantity;
-  final int days;
-  final String venue;
-  final DateTime programDate;
-  final String invoiceNo;
-  final String? pdfPath; // local path to saved PDF
+  // Invoice metadata
+  final int invoiceNumber; // Sequential, persisted
+  final DateTime invoiceDate;
+
+  // Customer details
+  final String customerName;
+  final String customerAddress;
+
+  // Line items
+  final List<LineItem> lineItems;
+
+  // Total amount (sum of all line items)
+  final double totalAmount;
+
+  // PDF storage
+  final String? pdfPath;
+
+  // Flag for soft delete
+  final bool isDeleted;
 
   BillModel({
     required this.id,
-    required this.stallNumber,
-    required this.itemType,
-    required this.price,
     required this.template,
     required this.createdAt,
-    this.quantity = 1,
-    this.days = 1,
-    this.venue = '',
-    DateTime? programDate,
-    this.invoiceNo = '',
+    required this.invoiceNumber,
+    required this.invoiceDate,
+    required this.customerName,
+    this.customerAddress = '',
+    required this.lineItems,
+    required this.totalAmount,
     this.pdfPath,
-  }) : programDate = programDate ?? DateTime.now();
+    this.isDeleted = false,
+  });
 
   Map<String, dynamic> toMap() => {
         'id': id,
-        'stallNumber': stallNumber,
-        'itemType': itemType,
-        'price': price,
         'template': template,
         'createdAt': createdAt.toIso8601String(),
-        'quantity': quantity,
-        'days': days,
-        'venue': venue,
-        'programDate': programDate.toIso8601String(),
-        'invoiceNo': invoiceNo,
+        'invoiceNumber': invoiceNumber,
+        'invoiceDate': invoiceDate.toIso8601String(),
+        'customerName': customerName,
+        'customerAddress': customerAddress,
+        'lineItems': lineItems.map((e) => e.toMap()).toList(),
+        'totalAmount': totalAmount,
         'pdfPath': pdfPath,
+        'isDeleted': isDeleted,
       };
 
-  factory BillModel.fromMap(Map map) => BillModel(
-        id: map['id'],
-        stallNumber: map['stallNumber'],
-        itemType: map['itemType'],
-        price: (map['price'] as num).toDouble(),
-        template: map['template'],
-        createdAt: DateTime.parse(map['createdAt']),
-        quantity: map['quantity'] ?? 1,
-        days: map['days'] ?? 1,
-        venue: map['venue'] ?? '',
-        programDate: DateTime.tryParse(map['programDate'] ?? '') ?? DateTime.now(),
-        invoiceNo: map['invoiceNo'] ?? '',
-        pdfPath: map['pdfPath'],
-      );
+  factory BillModel.fromMap(Map map) {
+    final rawItems = map['lineItems'] as List? ?? [];
+    return BillModel(
+      id: map['id'] ?? '',
+      template: map['template'] ?? 'YASHI_DECORS',
+      createdAt: DateTime.tryParse(map['createdAt'] ?? '') ?? DateTime.now(),
+      invoiceNumber: map['invoiceNumber'] ?? 1,
+      invoiceDate:
+          DateTime.tryParse(map['invoiceDate'] ?? '') ?? DateTime.now(),
+      customerName: map['customerName'] ?? '',
+      customerAddress: map['customerAddress'] ?? '',
+      lineItems: rawItems.map((e) => LineItem.fromMap(Map.from(e))).toList(),
+      totalAmount: (map['totalAmount'] as num?)?.toDouble() ?? 0.0,
+      pdfPath: map['pdfPath'],
+      isDeleted: map['isDeleted'] ?? false,
+    );
+  }
+
+  /// Creates a copy with updated fields
+  BillModel copyWith({
+    String? id,
+    String? template,
+    DateTime? createdAt,
+    int? invoiceNumber,
+    DateTime? invoiceDate,
+    String? customerName,
+    String? customerAddress,
+    List<LineItem>? lineItems,
+    double? totalAmount,
+    String? pdfPath,
+    bool? isDeleted,
+  }) {
+    return BillModel(
+      id: id ?? this.id,
+      template: template ?? this.template,
+      createdAt: createdAt ?? this.createdAt,
+      invoiceNumber: invoiceNumber ?? this.invoiceNumber,
+      invoiceDate: invoiceDate ?? this.invoiceDate,
+      customerName: customerName ?? this.customerName,
+      customerAddress: customerAddress ?? this.customerAddress,
+      lineItems: lineItems ?? this.lineItems,
+      totalAmount: totalAmount ?? this.totalAmount,
+      pdfPath: pdfPath ?? this.pdfPath,
+      isDeleted: isDeleted ?? this.isDeleted,
+    );
+  }
 }

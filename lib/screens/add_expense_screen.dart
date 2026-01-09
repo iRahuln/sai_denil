@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/bill_service.dart';
 
+/// Add Expense screen (PRD Section 6.1)
+/// Simple expense entry: amount, description, date
+/// NO categories, tags, or person assignment per PRD
 class AddExpenseScreen extends StatefulWidget {
   const AddExpenseScreen({Key? key}) : super(key: key);
 
@@ -10,85 +13,144 @@ class AddExpenseScreen extends StatefulWidget {
 }
 
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
-  String? selectedPerson;
-  String amountText = '';
-  String description = '';
+  final _formKey = GlobalKey<FormState>();
+  final _amountController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  DateTime _date = DateTime.now(); // Defaults to current day per PRD
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveExpense() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final amount = double.tryParse(_amountController.text) ?? 0.0;
+    if (amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid amount')),
+      );
+      return;
+    }
+
+    final svc = Provider.of<BillService>(context, listen: false);
+    await svc.addExpense(
+      amount: amount,
+      description: _descriptionController.text.trim(),
+      date: _date,
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Expense added successfully'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pop(context);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final svc = Provider.of<BillService>(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Expense')),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
+      appBar: AppBar(
+        title: const Text('Add Expense'),
+        elevation: 0,
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(24),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: selectedPerson,
-                    hint: const Text('Select Person'),
-                    items: svc.persons.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-                    onChanged: (v) => setState(() => selectedPerson = v),
-                  ),
+            // Amount
+            TextFormField(
+              controller: _amountController,
+              decoration: const InputDecoration(
+                labelText: 'Amount *',
+                prefixIcon: Icon(Icons.currency_rupee),
+                prefixText: '₹ ',
+                border: OutlineInputBorder(),
+                hintText: 'Enter amount',
+              ),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              autofocus: true,
+              validator: (v) {
+                if (v == null || v.isEmpty) return 'Amount is required';
+                if (double.tryParse(v) == null) return 'Enter a valid number';
+                return null;
+              },
+            ),
+            const SizedBox(height: 20),
+
+            // Description
+            TextFormField(
+              controller: _descriptionController,
+              decoration: const InputDecoration(
+                labelText: 'Description *',
+                prefixIcon: Icon(Icons.description),
+                border: OutlineInputBorder(),
+                hintText: 'What was this expense for?',
+              ),
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Description is required';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 20),
+
+            // Date (defaults to today per PRD)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.calendar_today, color: Colors.indigo),
+                title: const Text('Date'),
+                subtitle: Text(
+                  '${_date.day}/${_date.month}/${_date.year}',
+                  style: const TextStyle(fontSize: 16),
                 ),
-                const SizedBox(width: 8),
-                IconButton(
-                  tooltip: 'Add person',
-                  icon: const Icon(Icons.person_add),
+                trailing: TextButton(
                   onPressed: () async {
-                    final name = await showDialog<String>(
+                    final picked = await showDatePicker(
                       context: context,
-                      builder: (ctx) {
-                        String tmp = '';
-                        return AlertDialog(
-                          title: const Text('Add Person'),
-                          content: TextField(
-                            decoration: const InputDecoration(labelText: 'Person name'),
-                            onChanged: (v) => tmp = v,
-                          ),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                            ElevatedButton(onPressed: () => Navigator.pop(ctx, tmp), child: const Text('Add')),
-                          ],
-                        );
-                      },
+                      initialDate: _date,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now(),
                     );
-                    if (name != null && name.trim().isNotEmpty) {
-                      await svc.addPerson(name.trim());
-                      setState(() {
-                        selectedPerson = name.trim();
-                      });
+                    if (picked != null) {
+                      setState(() => _date = picked);
                     }
                   },
+                  child: const Text('Change'),
                 ),
-              ],
+              ),
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              decoration: const InputDecoration(labelText: 'Amount (₹)', prefixIcon: Icon(Icons.currency_rupee)),
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
-              onChanged: (v) => setState(() => amountText = v),
+            const SizedBox(height: 32),
+
+            // Save Button
+            SizedBox(
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: _saveExpense,
+                icon: const Icon(Icons.save),
+                label: const Text(
+                  'Save Expense',
+                  style: TextStyle(fontSize: 16),
+                ),
+                style: ElevatedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              decoration: const InputDecoration(labelText: 'Description', prefixIcon: Icon(Icons.description)),
-              onChanged: (v) => setState(() => description = v),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: (selectedPerson == null || amountText.trim().isEmpty)
-                  ? null
-                  : () async {
-                      final amt = double.tryParse(amountText) ?? 0.0;
-                      await svc.addExpense(personName: selectedPerson!, amount: amt, description: description);
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Expense added')));
-                      Navigator.pop(context);
-                    },
-              icon: const Icon(Icons.add),
-              label: const Text('Add Expense'),
-            )
           ],
         ),
       ),
